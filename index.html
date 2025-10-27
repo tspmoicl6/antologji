@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF Viewer & Gallery</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; margin: 0; padding: 0; color: #111; background: #f7f7f9; }
+    header { background: #0b5cff; color: white; padding: 1.25rem; text-align: center; }
+    .subtitle { opacity: 0.9; margin-top: 0.25rem; }
+    main { max-width: 1000px; margin: 1.5rem auto; padding: 0 1rem; }
+    #viewer-section { background: white; padding: 1rem; border-radius: 8px; box-shadow: 0 6px 20px rgba(11,92,255,0.06); }
+    #pdf-controls { display:flex; gap: .5rem; align-items:center; margin-bottom: 0.75rem; }
+    canvas { width: 100%; height: auto; border: 1px solid #eee; border-radius: 6px; }
+    #gallery-section { margin-top: 1.25rem; }
+    .gallery { display:flex; flex-wrap:wrap; gap:10px; }
+    .gallery img { width: 180px; height: auto; border-radius:6px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+    footer { text-align:center; padding: 1rem 0; color: #666; }
+    @media (max-width:600px){ .gallery img{ width:120px } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>PDF Viewer & Gallery</h1>
+    <p class="subtitle">Static, free-to-view site generated from a PDF</p>
+  </header>
+  <main>
+    <section id="viewer-section">
+      <div id="pdf-controls">
+        <button id="prev">Prev</button>
+        <span id="page-info">Page <span id="page-num">0</span> / <span id="page-count">0</span></span>
+        <button id="next">Next</button>
+        <a id="download-pdf" href="assets/pdf/your-document.pdf" download>Download PDF</a>
+      </div>
+      <canvas id="pdf-render"></canvas>
+    </section>
+
+```
+<section id="gallery-section">
+  <h2>Images extracted from the PDF</h2>
+  <div id="gallery" class="gallery"></div>
+</section>
+```
+
+  </main>
+  <footer>
+    <small>Generated with tools: pdfimages, pdf2htmlEX, PDF.js. Deploy with GitHub Pages.</small>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.10.242/pdf.min.js"></script>
+
+  <script>
+    const url = 'assets/pdf/your-document.pdf';
+    const pdfjsLib = window['pdfjs-dist/build/pdf'] || window['pdfjsLib'] || window['pdfjs-dist'];
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.10.242/pdf.worker.min.js';
+
+    let pdfDoc = null, pageNum = 1, pageRendering = false, pageNumPending = null;
+    const scale = 1.4;
+    const canvas = document.getElementById('pdf-render');
+    const ctx = canvas.getContext('2d');
+
+    function renderPage(num) {
+      pageRendering = true;
+      pdfDoc.getPage(num).then(function(page) {
+        const viewport = page.getViewport({ scale: scale });
+        canvas.height = viewport.height;
+        canvas.width = viewport.width;
+        const renderContext = { canvasContext: ctx, viewport: viewport };
+        const renderTask = page.render(renderContext);
+        renderTask.promise.then(function () {
+          pageRendering = false;
+          if (pageNumPending !== null) { renderPage(pageNumPending); pageNumPending = null; }
+        });
+      });
+      document.getElementById('page-num').textContent = num;
+    }
+
+    function queueRenderPage(num) { if (pageRendering) { pageNumPending = num; } else { renderPage(num); } }
+    function onPrevPage() { if (pageNum <= 1) return; pageNum--; queueRenderPage(pageNum); }
+    function onNextPage() { if (pageNum >= pdfDoc.numPages) return; pageNum++; queueRenderPage(pageNum); }
+
+    document.getElementById('prev').addEventListener('click', onPrevPage);
+    document.getElementById('next').addEventListener('click', onNextPage);
+
+    pdfjsLib.getDocument(url).promise.then(function(pdfDoc_) {
+      pdfDoc = pdfDoc_;
+      document.getElementById('page-count').textContent = pdfDoc.numPages;
+      renderPage(pageNum);
+    }).catch(function(err){
+      console.error('Error loading PDF:', err);
+      const el = document.querySelector('#viewer-section');
+      el.innerHTML = '<p style="color:red">Error loading PDF. Make sure assets/pdf/your-document.pdf exists and is public.</p>';
+    });
+
+    function loadGallery() {
+      const gallery = document.getElementById('gallery');
+      const images = [
+        'assets/images/image-000.jpg',
+        'assets/images/image-001.jpg'
+      ];
+      images.forEach(src => {
+        const img = document.createElement('img');
+        img.src = src;
+        img.loading = 'lazy';
+        gallery.appendChild(img);
+      });
+    }
+
+    loadGallery();
+  </script>
+
+</body>
+</html>
